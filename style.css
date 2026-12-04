@@ -215,11 +215,11 @@ footer {
     color: white;
     padding: 30px 20px;
     margin-top: 20px;
-    position: -webkit-sticky !important;
-    position: sticky !important;
-    top: 40px !important;
-    height: max-content !important;
-    align-self: start !important;
+    position: -webkit-sticky;
+    position: sticky;
+    top: 40px;
+    height: max-content;
+    align-self: start;
     z-index: 100;
     
 }
@@ -303,12 +303,6 @@ a.pattern-link:hover {
     text-transform: uppercase;
 }
 
-/* #page-title {
-    font-size: 3rem;
-    color: var(--blue);
-    text-transform: uppercase;
-} */
-
 /* HEADER FOR ARTICLE PAGES  */
 body.is-article .site-header {
     min-height: auto;
@@ -339,7 +333,7 @@ body.is-article .sub-nav {
     background-color: var(--drkgrey);
     color: var(--black);
     text-transform: uppercase;
-    padding: 20px;
+    padding: 1em 2em;
     /* border: 1px solid var(--blue); */
     font-size: 0.8em;
 }
@@ -349,7 +343,7 @@ body.is-article .sub-nav {
 }
 
 .toc .toctext {
-    font-weight: 400;
+    font-weight: 600;
 }
 
 /* --- ARTICLE LAYOUT & MAIN COLUMN --- */
@@ -405,11 +399,6 @@ body.is-article .sub-nav {
     }
 }
 
-#article-content {
-    /* background: white; */
-    /* border: 1px solid #ccc; */
-    /* padding: 40px; */
-}
 
 .toc ul {
     list-style: none; 
@@ -448,6 +437,7 @@ body.is-article .sub-nav {
     color: var(--blue);
     line-height: 1.1;
     text-transform: uppercase;
+    padding-bottom: 0.5em;
 }
 
 .mw-parser-output p.wiki-summary {
@@ -494,6 +484,27 @@ body.is-article .sub-nav {
     list-style-type: square;
     margin-bottom: 1.5rem;
     padding-left: 1.5rem;
+}
+
+/* Template headings fix 2026.12.03 */
+.mw-parser-output .fd-h2 {
+    font-size: 1.1rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--blue);
+    margin-top: 2rem;
+    margin-bottom: 0.4em;
+    scroll-margin-top: 100px; /* keeps the header clear of the sticky bar */
+}
+
+.mw-parser-output .fd-summary {
+    font-size: 1.2em;
+    font-weight: 500;
+    line-height: 1.4;
+    padding: 1.2rem;
+    background-color: #e8e8ff;
+    border-left: 4px solid var(--blue);
 }
 
 
@@ -672,3 +683,62 @@ body.is-article .sub-nav {
 }
 
 
+/* MOBILE BREAKPOINTS */
+
+@media(width <= 767px) {
+
+    .site-header {
+        min-height: 35vh;
+    }
+
+    .site-header h1 {
+        font-size: 1.5em;
+    }
+
+    .logo-description {
+        font-size: 0.8em;
+    }
+
+    .sub-nav, .top-nav {
+        font-size: 0.5em;
+    }
+
+    .archive-layout {
+       grid-template-columns: auto;
+       gap:20px;
+       margin: auto;
+    }
+
+    .sidebar {
+        position: static !important;
+        top: auto !important;
+        width: 100%;
+    }
+
+    #pattern-table th, #table-body td {
+        font-size: 0.8em;
+    }
+
+    .footer-bottom-row {
+        grid-template-columns: repeat(2, 1fr);
+        padding: 0 25px 0 25px;
+    }
+
+    .footer-bottom-row img {
+        max-height: 2.5em;
+        width: auto;
+        max-width: 100%;
+        object-fit: contain;
+    }
+
+    .btl-logo img {
+        max-height: 1.2em;
+        width: auto;
+        padding: 0 25px 0 25px;
+    }
+
+    .footer-text {
+        font-size: 0.7em;
+        padding: 0 25px 25px 25px;
+    }
+}

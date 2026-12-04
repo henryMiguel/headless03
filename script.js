@@ -104,18 +104,47 @@ async function fetchArticle(title) {
       }
     }
 
-    // 2. EXTRACT THE TABLE OF CONTENTS
-    const tocElement = contentDiv.querySelector(".toc"); // Grabs TOC from the new text box
+    // // 2. EXTRACT THE TABLE OF CONTENTS
+    // const tocElement = contentDiv.querySelector(".toc"); // Grabs TOC from the new text box
+    // const articleSidebar = document.getElementById("article-sidebar");
+
+    // // Clear any old TOC from a previous article
+    // articleSidebar.innerHTML = "";
+
+    // if (tocElement) {
+    //   // Move it into the sidebar!
+    //   articleSidebar.appendChild(tocElement);
+    // }
+
+    // 2. BUILD THE TABLE OF CONTENTS
     const articleSidebar = document.getElementById("article-sidebar");
 
     // Clear any old TOC from a previous article
     articleSidebar.innerHTML = "";
 
-    if (tocElement) {
-      // Move it into the sidebar!
-      articleSidebar.appendChild(tocElement);
+    const headings = contentDiv.querySelectorAll(".fd-h2");
+    const wikiToc = contentDiv.querySelector(".toc"); // pages with normal wiki headings
+
+    if (headings.length) {
+      const toc = document.createElement("nav");
+      toc.className = "toc";
+      const list = document.createElement("ol");
+      headings.forEach((heading) => {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.className = "toctext";
+        link.href = `#${heading.id}`;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+      toc.appendChild(list);
+      articleSidebar.appendChild(toc);
+    } else if (wikiToc) {
+      // Move it into the sidebar
+      articleSidebar.appendChild(wikiToc);
     }
-  
+
 
     // Fix Images
     contentDiv.querySelectorAll("img").forEach((img) => {
