@@ -38,31 +38,23 @@
                   <button id="btn-rhizome" class="active">Rhizome</button>
               </div>
 
-              <h2 class="sidebar-title">Filter By Tactic (Coming Soon)</h2>
-              <div class="filter-group">
-                  <button>Deceipt</button>
-                  <button>Distress</button>
-                  <button>Coercion</button>
-              </div>
+              <h2 class="sidebar-title">Filter By Group</h2>
+              <div id="group-filters" class="filter-group block-filters"></div>
 
-              <h2 class="sidebar-title">Filter By Intention (Coming Soon)</h2>
-              <div class="filter-group block-filters">
-                  <button>Disrupt Automatic Behaviors</button>
-                  <button>Manipulate The Narrative</button>
-              </div>
+              <h2 class="sidebar-title">Filter By Intention</h2>
+              <div id="intention-filters" class="filter-group block-filters"></div>
           </aside>
 
           <main class="table-container">
-              <div id="rhizome-canvas" style="display: none; width: 100%; height: 600px; border: 1px solid #ccc; background: #fff; border-radius: 4px; overflow: hidden;"></div>
               <div class="canvas-wrapper">
                  <button id="fit-button" class="fit-btn">Fit</button>
-                 <div id="rhizome-canvas"></div>
+                 <div id="rhizome-canvas" style="display: none;"></div>
               </div>
               <table id="pattern-table">
                   <thead>
                       <tr>
                           <th>PATTERN NAME</th>
-                          <th>TACTIC</th>
+                          <th>GROUP</th>
                           <th>INTENTION</th>
                       </tr>
                   </thead>
@@ -125,7 +117,7 @@
                   <img src="images/institutionalLogos/i2ADS_EN_h-03.svg" alt="i2 Logo" />
                 </a>
 
-                <a href="https://www.fct.pt/" target="_blank" class="footer-logo-link">
+                <a href="https://www.fct.pt/" target="_blank" class="footer-logo-link fct-logo">
                   <img src="images/institutionalLogos/fct-02.svg" alt="FCT Logo" />
                 </a>
 

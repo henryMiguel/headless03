@@ -22,49 +22,151 @@ if (PAGE_NAME) {
   fetchPatternList();
 }
 
-// 2. FETCH THE LIST OF PATTERNS
+// 2. FETCH THE LIST OF PATTERNS & METADATA
+let allPatterns = [];
+const selectedGroups = new Set();
+const selectedIntentions = new Set();
+
+function extractTemplateField(wikitext, fieldName) {
+  if (!wikitext) return "";
+  const regex = new RegExp(`(?:^|\\n)\\|\\s*${fieldName}\\s*=\\s*([^\\n|}]*)`, "i");
+  const match = wikitext.match(regex);
+  if (!match) return "";
+  // Strip optional [[Wiki Link|Label]] syntax if present
+  return match[1].trim().replace(/^\[\[|\]\]$/g, "").split("|").pop().trim();
+}
+
 async function fetchPatternList() {
-  // Ask Wiki for all pages inside "Category:Pattern"
-  const params = new URLSearchParams({
-    action: "query",
-    list: "categorymembers",
-    cmtitle: "Category:Pattern",
-    cmlimit: 100, // Max number to fetch
-    format: "json",
-    origin: "*",
-  });
+  const tbody = document.getElementById("table-body");
+  const pagesById = new Map();
+  let continueParams = {};
 
   try {
-    const response = await fetch(`${WIKI_URL}?${params}`);
-    const data = await response.json();
+    do {
+      const params = new URLSearchParams({
+        action: "query",
+        generator: "categorymembers",
+        gcmtitle: "Category:Pattern",
+        gcmlimit: 50,
+        prop: "revisions",
+        rvprop: "content",
+        rvslots: "main",
+        format: "json",
+        origin: "*",
+        ...continueParams,
+      });
 
-    const pages = data.query.categorymembers;
-    const tbody = document.getElementById("table-body");
-    tbody.innerHTML = ""; // Clear loading text
+      const response = await fetch(`${WIKI_URL}?${params}`);
+      const data = await response.json();
 
-    if (pages.length === 0) {
+      const batchPages = data.query?.pages ? Object.values(data.query.pages) : [];
+      batchPages.forEach((page) => {
+        const existing = pagesById.get(page.pageid) || page;
+        if (page.revisions) existing.revisions = page.revisions;
+        pagesById.set(page.pageid, existing);
+      });
+
+      continueParams = data.continue || null;
+    } while (continueParams);
+
+    allPatterns = Array.from(pagesById.values())
+      .map((page) => {
+        const wikitext = page.revisions?.[0]?.slots?.main?.["*"] || "";
+        return {
+          title: page.title,
+          group: extractTemplateField(wikitext, "Group"),
+          intention: extractTemplateField(wikitext, "Intention"),
+        };
+      })
+      .sort((a, b) => a.title.localeCompare(b.title));
+
+    if (allPatterns.length === 0) {
       tbody.innerHTML = `<tr><td colspan="3">No patterns found. Make sure pages are tagged with [[Category:Pattern]]</td></tr>`;
       return;
     }
 
-    // Build the table rows
-    pages.forEach((page) => {
-      const row = document.createElement("tr");
-      // Column 1 is a link to the article view. Columns 2 & 3 are hardcoded "Pending" for now.
-      row.innerHTML = `
-                        <td><a href="index.html?page=${encodeURIComponent(page.title)}" class="pattern-link">${page.title}</a></td>
-                        <td style="color: #999;">Pending...</td>
-                        <td style="color: #999;">Pending...</td>
-                    `;
-      tbody.appendChild(row);
-    });
-
-    // call rhizome rendering function after table is populated
-    renderRhizome(pages);
+    renderFilterButtons(allPatterns);
+    applyFilters();
   } catch (error) {
     console.error("Error fetching pattern list:", error);
-    document.getElementById("table-body").innerHTML =
-      `<tr><td colspan="3">Failed to load patterns.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="3">Failed to load patterns.</td></tr>`;
+  }
+}
+
+function populateFilterContainer(containerId, values, selectedSet) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.innerHTML = "";
+
+  values.forEach((value) => {
+    const btn = document.createElement("button");
+    btn.textContent = value;
+    if (selectedSet.has(value)) btn.classList.add("blue-btn");
+
+    btn.addEventListener("click", () => {
+      if (selectedSet.has(value)) {
+        selectedSet.delete(value);
+        btn.classList.remove("blue-btn");
+      } else {
+        selectedSet.add(value);
+        btn.classList.add("blue-btn");
+      }
+      applyFilters();
+    });
+
+    container.appendChild(btn);
+  });
+}
+
+function renderFilterButtons(patterns) {
+  const groups = [...new Set(patterns.map((p) => p.group).filter(Boolean))].sort();
+  const intentions = [...new Set(patterns.map((p) => p.intention).filter(Boolean))].sort();
+
+  populateFilterContainer("group-filters", groups, selectedGroups);
+  populateFilterContainer("intention-filters", intentions, selectedIntentions);
+}
+
+function renderPatternTable(patterns) {
+  const tbody = document.getElementById("table-body");
+  tbody.innerHTML = "";
+
+  if (patterns.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="3" style="color: #999;">No patterns match the selected filters.</td></tr>`;
+    return;
+  }
+
+  patterns.forEach((page) => {
+    const row = document.createElement("tr");
+
+    const titleCell = document.createElement("td");
+    const link = document.createElement("a");
+    link.href = `index.html?page=${encodeURIComponent(page.title)}`;
+    link.className = "pattern-link";
+    link.textContent = page.title;
+    titleCell.appendChild(link);
+
+    const groupCell = document.createElement("td");
+    groupCell.textContent = page.group || "—";
+
+    const intentionCell = document.createElement("td");
+    intentionCell.textContent = page.intention || "—";
+
+    row.append(titleCell, groupCell, intentionCell);
+    tbody.appendChild(row);
+  });
+}
+
+function applyFilters() {
+  const filtered = allPatterns.filter((p) => {
+    const matchesGroup = selectedGroups.size === 0 || selectedGroups.has(p.group);
+    const matchesIntention =
+      selectedIntentions.size === 0 || selectedIntentions.has(p.intention);
+    return matchesGroup && matchesIntention;
+  });
+
+  renderPatternTable(filtered);
+  if (!mobileQuery.matches) {
+    renderRhizome(filtered);
   }
 }
 
@@ -185,8 +287,9 @@ const btnRhizome = document.getElementById("btn-rhizome");
 const btnList = document.getElementById("btn-list");
 const rhizomeCanvas = document.getElementById("rhizome-canvas");
 const patternTable = document.getElementById("pattern-table");
+const mobileQuery = window.matchMedia("(max-width: 767px)");
 
-btnList.addEventListener("click", () => {
+function showListView() {
   btnList.classList.add("blue-btn");
   btnList.classList.remove("active");
   btnRhizome.classList.add("active");
@@ -195,9 +298,13 @@ btnList.addEventListener("click", () => {
   rhizomeCanvas.style.display = "none";
   document.getElementById("fit-button").style.display = "none";
   patternTable.style.display = "table";
-});
+}
 
-btnRhizome.addEventListener("click", () => {
+function showRhizomeView() {
+  if (mobileQuery.matches) {
+    showListView();
+    return;
+  }
   btnRhizome.classList.add("blue-btn");
   btnRhizome.classList.remove("active");
   btnList.classList.add("active");
@@ -206,7 +313,19 @@ btnRhizome.addEventListener("click", () => {
   patternTable.style.display = "none";
   rhizomeCanvas.style.display = "block";
   document.getElementById("fit-button").style.display = "block";
+}
+
+btnList.addEventListener("click", showListView);
+btnRhizome.addEventListener("click", showRhizomeView);
+
+// Ensure mobile always defaults to List view when resizing down
+mobileQuery.addEventListener("change", (e) => {
+  if (e.matches) showListView();
 });
+
+if (mobileQuery.matches) {
+  showListView();
+}
 
 // --- D3 RHIZOME GRAPH LOGIC ---
 function renderRhizome(pages) {
@@ -227,15 +346,16 @@ function renderRhizome(pages) {
   // 2. Clear out any old graph
   document.getElementById("rhizome-canvas").innerHTML = "";
 
-  // 3. Setup the D3 SVG Canvas
+  // 3. Setup the D3 SVG Canvas (responsive viewBox so tablet widths never overflow)
   const width = 950;
-  // const width = document.getElementById("rhizome-canvas").clientWidth;
   const height = 700;
   const svg = d3
     .select("#rhizome-canvas")
     .append("svg")
-    .attr("width", width)
-    .attr("height", height)
+    .attr("viewBox", `0 0 ${width} ${height}`)
+    .style("width", "100%")
+    .style("height", "auto")
+    .style("display", "block")
     .style("cursor", "grab"); // Gives the user a hint they can drag the background
 
   // --- ZOOM ---
