@@ -32,8 +32,52 @@ function extractTemplateField(wikitext, fieldName) {
   const regex = new RegExp(`(?:^|\\n)\\|\\s*${fieldName}\\s*=\\s*([^\\n|}]*)`, "i");
   const match = wikitext.match(regex);
   if (!match) return "";
-  // Strip optional [[Wiki Link|Label]] syntax if present
-  return match[1].trim().replace(/^\[\[|\]\]$/g, "").split("|").pop().trim();
+  // Unwrap any [[Wiki Link|Label]] or [[Wiki Link]] syntax
+  return match[1].replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, "$1").trim();
+}
+
+// --- FLOATING SUMMARY TOOLTIP ---
+const summaryTooltip = document.getElementById("summary-tooltip");
+const hoverCapableQuery = window.matchMedia("(hover: hover)");
+
+function positionSummaryTooltip(event) {
+  if (!summaryTooltip) return;
+  const offset = 16;
+  const pad = 12;
+  const rect = summaryTooltip.getBoundingClientRect();
+
+  let x = event.clientX + offset;
+  let y = event.clientY + offset;
+
+  if (x + rect.width + pad > window.innerWidth) {
+    x = Math.max(pad, event.clientX - rect.width - offset);
+  }
+  if (y + rect.height + pad > window.innerHeight) {
+    y = Math.max(pad, event.clientY - rect.height - offset);
+  }
+
+  summaryTooltip.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+}
+
+function showSummaryTooltip(event, summaryText) {
+  if (!summaryTooltip || !summaryText || !hoverCapableQuery.matches) return;
+  summaryTooltip.textContent = summaryText;
+  summaryTooltip.classList.add("visible");
+  summaryTooltip.setAttribute("aria-hidden", "false");
+  positionSummaryTooltip(event);
+}
+
+function hideSummaryTooltip() {
+  if (!summaryTooltip) return;
+  summaryTooltip.classList.remove("visible");
+  summaryTooltip.setAttribute("aria-hidden", "true");
+}
+
+function attachSummaryTooltip(el, summaryText) {
+  if (!el || !summaryText) return;
+  el.addEventListener("mouseenter", (e) => showSummaryTooltip(e, summaryText));
+  el.addEventListener("mousemove", positionSummaryTooltip);
+  el.addEventListener("mouseleave", hideSummaryTooltip);
 }
 
 async function fetchPatternList() {
@@ -76,6 +120,7 @@ async function fetchPatternList() {
           title: page.title,
           group: extractTemplateField(wikitext, "Group"),
           intention: extractTemplateField(wikitext, "Intention"),
+          summary: extractTemplateField(wikitext, "Summary"),
         };
       })
       .sort((a, b) => a.title.localeCompare(b.title));
@@ -152,11 +197,13 @@ function renderPatternTable(patterns) {
     intentionCell.textContent = page.intention || "—";
 
     row.append(titleCell, groupCell, intentionCell);
+    attachSummaryTooltip(link, page.summary);
     tbody.appendChild(row);
   });
 }
 
 function applyFilters() {
+  hideSummaryTooltip();
   const filtered = allPatterns.filter((p) => {
     const matchesGroup = selectedGroups.size === 0 || selectedGroups.has(p.group);
     const matchesIntention =
@@ -290,6 +337,7 @@ const patternTable = document.getElementById("pattern-table");
 const mobileQuery = window.matchMedia("(max-width: 767px)");
 
 function showListView() {
+  hideSummaryTooltip();
   btnList.classList.add("blue-btn");
   btnList.classList.remove("active");
   btnRhizome.classList.add("active");
@@ -305,6 +353,7 @@ function showRhizomeView() {
     showListView();
     return;
   }
+  hideSummaryTooltip();
   btnRhizome.classList.add("blue-btn");
   btnRhizome.classList.remove("active");
   btnList.classList.add("active");
@@ -332,7 +381,7 @@ function renderRhizome(pages) {
   // 1. Setup the data Fake for now
   const nodes = pages
     .filter((p) => p.title !== "Main_Page")
-    .map((p) => ({ id: p.title }));
+    .map((p) => ({ id: p.title, summary: p.summary || "" }));
   const links = [];
 
   // Create random connections to make it look like a web
@@ -418,6 +467,9 @@ function renderRhizome(pages) {
     .append("xhtml:span") // This is what we style in CSS!
     .attr("class", "node-text")
     .text((d) => d.id)
+    .on("mouseenter", (event, d) => showSummaryTooltip(event, d.summary))
+    .on("mousemove", (event) => positionSummaryTooltip(event))
+    .on("mouseleave", hideSummaryTooltip)
     .on("click", (event, d) => {
       window.location.href = `index.html?page=${encodeURIComponent(d.id)}`;
     });
