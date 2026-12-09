@@ -139,10 +139,6 @@ footer {
     padding: 2em 0;
 }
 
-/* .footer-logo-link {
-    display: inline-block;
-} */
-
 
 .btl-logo img {
   max-height: 1.5em;
@@ -196,6 +192,7 @@ footer {
 .container-sm {
   max-width: var(--content-width);
   margin: 0 auto;
+  padding: 0 20px;
 }
 
 /* Layout Grid */
@@ -241,6 +238,15 @@ footer {
 }
 .block-filters button {
     width: 100%;
+    text-align: left;
+}
+.filter-group {
+    gap: 6px;
+}
+.filter-group button {
+    font-size: 0.78rem;
+    padding: 6px 10px;
+    line-height: 1.25;
 }
 .sidebar button {
     background: #e0e0e0;
@@ -270,7 +276,7 @@ footer {
     color: var(--black);
     text-transform: uppercase;
     font-size: 1.2rem;
-    padding-bottom: 15px;
+    padding: 0 12px 15px 0;
     border-bottom: 2px dotted var(--blue);
 }
 
@@ -286,10 +292,16 @@ a.pattern-link:hover {
 }
 
 #pattern-table td {
-    padding: 15px 0;
+    padding: 15px 12px 15px 0;
     border-bottom: 1px solid #ccc;
     font-size: 0.95rem;
     font-weight: 500;
+}
+#pattern-table td:nth-child(2),
+#pattern-table td:nth-child(3) {
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: #555;
 }
 
 /* --- ARTICLE STYLES --- */
@@ -693,35 +705,119 @@ body.is-article .sub-nav {
 
     .site-header h1 {
         font-size: 1.5em;
+        text-align: left;
+    }
+
+    .site-header p {
+        text-align: left;
+
     }
 
     .logo-description {
-        font-size: 0.8em;
+        font-size: 0.85em;
     }
 
     .sub-nav, .top-nav {
-        font-size: 0.5em;
+        font-size: 0.72rem;
+        flex-wrap: wrap;
+        gap: 8px 12px;
+    }
+
+    .about-btn {
+        padding: 4px 0;
     }
 
     .archive-layout {
-       grid-template-columns: auto;
-       gap:20px;
-       margin: auto;
+        grid-template-columns: 1fr;
+        gap: 20px;
+        margin: 20px auto;
+        padding: 0 15px;
     }
 
     .sidebar {
         position: static !important;
         top: auto !important;
         width: 100%;
+        margin-top: 0;
     }
 
-    #pattern-table th, #table-body td {
-        font-size: 0.8em;
+    .table-container {
+        min-width: 0;
+        padding-top: 0;
     }
 
+    /* Disable Rhizome view on mobile; default to List */
+    #btn-rhizome,
+    .canvas-wrapper {
+        display: none !important;
+    }
+
+    #pattern-table {
+        display: table !important;
+        width: 100%;
+    }
+
+    #pattern-table th, #pattern-table td {
+        font-size: 0.78rem;
+        padding: 10px 4px;
+        overflow-wrap: break-word;
+    }
+
+    #pattern-table td:nth-child(2),
+    #pattern-table td:nth-child(3) {
+        font-size: 0.7rem;
+    }
+
+    /* Article view mobile adjustments */
+    #article-sidebar {
+        display: none;
+    }
+
+    #page-title {
+        font-size: 1.75rem;
+        overflow-wrap: break-word;
+    }
+
+    .mw-parser-output p.wiki-summary {
+        font-size: 1.05rem;
+        padding: 1rem;
+    }
+
+    .mw-parser-output blockquote {
+        padding: 0.85rem 1rem;
+        font-size: 1.05rem;
+    }
+
+    /* Stack metadata table rows on mobile to prevent horizontal scroll */
+    .mw-parser-output table,
+    .mw-parser-output table tbody,
+    .mw-parser-output table tr,
+    .mw-parser-output table th,
+    .mw-parser-output table td {
+        display: block;
+        width: 100%;
+    }
+
+    .mw-parser-output table th {
+        padding: 0.75em 0.75em 0.25em 0.75em;
+        border-bottom: none;
+    }
+
+    .mw-parser-output table td {
+        padding: 0.25em 0.75em 0.75em 0.75em;
+    }
+
+    /* Footer mobile adjustments */
     .footer-bottom-row {
         grid-template-columns: repeat(2, 1fr);
-        padding: 0 25px 0 25px;
+        gap: 1.5em;
+    }
+
+    .footer-bottom-row .footer-logo-link {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        width: 100%;
     }
 
     .footer-bottom-row img {
@@ -731,14 +827,17 @@ body.is-article .sub-nav {
         object-fit: contain;
     }
 
+    .footer-bottom-row .fct-logo img {
+        max-height: 1.5em;
+    }
+
     .btl-logo img {
         max-height: 1.2em;
         width: auto;
-        padding: 0 25px 0 25px;
     }
 
     .footer-text {
-        font-size: 0.7em;
-        padding: 0 25px 25px 25px;
+        font-size: 0.75em;
+        padding: 1em 0 1.5em 0;
     }
 }
