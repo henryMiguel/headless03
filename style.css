@@ -841,3 +841,34 @@ body.is-article .sub-nav {
         padding: 1em 0 1.5em 0;
     }
 }
+
+/* --- FLOATING SUMMARY TOOLTIP --- */
+.summary-tooltip {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1000;
+    max-width: 340px;
+    padding: 12px 14px;
+    background-color: #e8e8ff;
+    color: var(--black);
+    border: 1px solid #ccc;
+    border-left: 4px solid var(--blue);
+    font-size: 0.85rem;
+    font-weight: 500;
+    line-height: 1.4;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+}
+
+.summary-tooltip.visible {
+    opacity: 1;
+}
+
+@media (hover: none), (width <= 767px) {
+    .summary-tooltip {
+        display: none !important;
+    }
+}
