@@ -36,6 +36,30 @@ function extractTemplateField(wikitext, fieldName) {
   return match[1].replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, "$1").trim();
 }
 
+function extractRelatedPatterns(wikitext) {
+  if (!wikitext) return [];
+  const related = new Set();
+
+  // Extract [[Target]] / [[Target|Label]] entries from |Related_Display=
+  const displayMatch = wikitext.match(/(?:^|\n)\|\s*Related_Display\s*=\s*([^\n|}]*)/i);
+  if (displayMatch) {
+    const linkMatches = displayMatch[1].matchAll(/\[\[([^|\]]+)(?:\|[^\]]+)?\]\]/g);
+    for (const m of linkMatches) {
+      const target = m[1].trim();
+      if (target && target.toUpperCase() !== "TBD") related.add(target);
+    }
+  }
+
+  // Also check |Rel1= .. |Rel4= (or higher) fields
+  const relMatches = wikitext.matchAll(/(?:^|\n)\|\s*Rel\d+\s*=\s*([^\n|}]*)/gi);
+  for (const m of relMatches) {
+    const target = m[1].replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, "$1").trim();
+    if (target && target.toUpperCase() !== "TBD") related.add(target);
+  }
+
+  return Array.from(related);
+}
+
 // --- FLOATING SUMMARY TOOLTIP ---
 const summaryTooltip = document.getElementById("summary-tooltip");
 const hoverCapableQuery = window.matchMedia("(hover: hover)");
@@ -121,6 +145,7 @@ async function fetchPatternList() {
           group: extractTemplateField(wikitext, "Group"),
           intention: extractTemplateField(wikitext, "Intention"),
           summary: extractTemplateField(wikitext, "Summary"),
+          related: extractRelatedPatterns(wikitext),
         };
       })
       .sort((a, b) => a.title.localeCompare(b.title));
@@ -245,6 +270,19 @@ async function fetchArticle(title) {
     const contentDiv = document.getElementById("article-content");
     contentDiv.innerHTML = data.parse.text["*"];
 
+    // Indent elements under h3 subheadings until the next h2
+    const parserRoot = contentDiv.querySelector(".mw-parser-output") || contentDiv;
+    let underH3 = false;
+    Array.from(parserRoot.children).forEach((el) => {
+      if (el.matches("h2, .mw-heading2")) {
+        underH3 = false;
+      } else if (el.matches("h3, .mw-heading3")) {
+        underH3 = true;
+      } else if (underH3) {
+        el.classList.add("under-h3");
+      }
+    });
+
     // FIND AND STYLE THE SUMMARY ---
     const paragraphs = contentDiv.querySelectorAll("p");
     for (let p of paragraphs) {
@@ -344,7 +382,7 @@ function showListView() {
   btnRhizome.classList.remove("blue-btn");
 
   rhizomeCanvas.style.display = "none";
-  document.getElementById("fit-button").style.display = "none";
+  document.getElementById("rhizome-controls").style.display = "none";
   patternTable.style.display = "table";
 }
 
@@ -361,7 +399,7 @@ function showRhizomeView() {
 
   patternTable.style.display = "none";
   rhizomeCanvas.style.display = "block";
-  document.getElementById("fit-button").style.display = "block";
+  document.getElementById("rhizome-controls").style.display = "flex";
 }
 
 btnList.addEventListener("click", showListView);
@@ -376,21 +414,45 @@ if (mobileQuery.matches) {
   showListView();
 }
 
+// Mobile filter sidebar collapse toggle
+const sidebarEl = document.querySelector(".sidebar");
+const toggleFiltersBtn = document.getElementById("toggle-filters-btn");
+
+if (sidebarEl && toggleFiltersBtn) {
+  toggleFiltersBtn.addEventListener("click", () => {
+    const isCollapsed = sidebarEl.classList.toggle("is-collapsed");
+    toggleFiltersBtn.textContent = isCollapsed ? "[+]" : "[-]";
+    toggleFiltersBtn.setAttribute("aria-expanded", String(!isCollapsed));
+  });
+}
+
 // --- D3 RHIZOME GRAPH LOGIC ---
+function bindRhizomeControl(buttonId, onClick) {
+  const btn = document.getElementById(buttonId);
+  if (!btn) return;
+  const freshBtn = btn.cloneNode(true);
+  btn.parentNode.replaceChild(freshBtn, btn);
+  freshBtn.addEventListener("click", onClick);
+}
+
 function renderRhizome(pages) {
-  // 1. Setup the data Fake for now
-  const nodes = pages
-    .filter((p) => p.title !== "Main_Page")
-    .map((p) => ({ id: p.title, summary: p.summary || "" }));
+  // 1. Setup nodes and real Related Pattern connections
+  const filteredPages = pages.filter((p) => p.title !== "Main_Page");
+  const nodes = filteredPages.map((p) => ({ id: p.title, summary: p.summary || "" }));
+  const nodeLookup = new Map(nodes.map((n) => [n.id.toLowerCase(), n.id]));
+  const seenEdges = new Set();
   const links = [];
 
-  // Create random connections to make it look like a web
-  for (let i = 0; i < nodes.length; i++) {
-    const targetIndex = Math.floor(Math.random() * nodes.length);
-    if (i !== targetIndex) {
-      links.push({ source: nodes[i].id, target: nodes[targetIndex].id });
-    }
-  }
+  filteredPages.forEach((p) => {
+    (p.related || []).forEach((relTitle) => {
+      const targetId = nodeLookup.get(relTitle.toLowerCase());
+      if (!targetId || targetId === p.title) return;
+      const edgeKey = [p.title, targetId].sort().join("::");
+      if (seenEdges.has(edgeKey)) return;
+      seenEdges.add(edgeKey);
+      links.push({ source: p.title, target: targetId });
+    });
+  });
 
   // 2. Clear out any old graph
   document.getElementById("rhizome-canvas").innerHTML = "";
@@ -486,47 +548,50 @@ function renderRhizome(pages) {
       .attr("y", (d) => d.y - 30); // Center text slightly
   });
 
-  // --- FIT TO SCREEN BUTTON LOGIC ---
-  const fitBtn = document.getElementById("fit-button");
-  if (fitBtn) {
-    // Remove old event listeners 
-    const newBtn = fitBtn.cloneNode(true);
-    fitBtn.parentNode.replaceChild(newBtn, fitBtn);
+  // --- ZOOM & FIT BUTTON CONTROLS ---
+  bindRhizomeControl("zoom-in-button", () => {
+    svg.transition().duration(250).call(zoom.scaleBy, 1.3);
+  });
 
-    newBtn.addEventListener("click", () => {
-      // 1. Find the outer edges of graph
-      const padding = 40; 
-      const minX = d3.min(nodes, (d) => d.x) - 100 - padding; 
-      const maxX = d3.max(nodes, (d) => d.x) + 100 + padding;
-      const minY = d3.min(nodes, (d) => d.y) - 30 - padding; 
-      const maxY = d3.max(nodes, (d) => d.y) + 30 + padding;
+  bindRhizomeControl("zoom-out-button", () => {
+    svg.transition().duration(250).call(zoom.scaleBy, 1 / 1.3);
+  });
 
-      const graphWidth = maxX - minX;
-      const graphHeight = maxY - minY;
+  bindRhizomeControl("fit-button", () => {
+    if (nodes.length === 0) return;
 
-      // 2. Calculate zoom scale
-      const scale = Math.min(width / graphWidth, height / graphHeight);
+    // 1. Find the outer edges of graph
+    const padding = 40;
+    const minX = d3.min(nodes, (d) => d.x) - 100 - padding;
+    const maxX = d3.max(nodes, (d) => d.x) + 100 + padding;
+    const minY = d3.min(nodes, (d) => d.y) - 30 - padding;
+    const maxY = d3.max(nodes, (d) => d.y) + 30 + padding;
 
-      // Clamp it so it doesn't zoom out further than your limit (0.25) or in too close (4)
-      const clampedScale = Math.max(0.25, Math.min(scale, 4));
+    const graphWidth = maxX - minX;
+    const graphHeight = maxY - minY;
 
-      // 3. Find the center point
-      const midX = (minX + maxX) / 2;
-      const midY = (minY + maxY) / 2;
+    // 2. Calculate zoom scale
+    const scale = Math.min(width / graphWidth, height / graphHeight);
 
-      const translateX = width / 2 - midX * clampedScale;
-      const translateY = height / 2 - midY * clampedScale;
+    // Clamp it so it doesn't zoom out further than your limit (0.25) or in too close (4)
+    const clampedScale = Math.max(0.25, Math.min(scale, 4));
 
-      // 4. animate the camera to the new coordinates
-      svg
-        .transition()
-        .duration(750) // 750ms animation
-        .call(
-          zoom.transform,
-          d3.zoomIdentity.translate(translateX, translateY).scale(clampedScale),
-        );
-    });
-  }
+    // 3. Find the center point
+    const midX = (minX + maxX) / 2;
+    const midY = (minY + maxY) / 2;
+
+    const translateX = width / 2 - midX * clampedScale;
+    const translateY = height / 2 - midY * clampedScale;
+
+    // 4. animate the camera to the new coordinates
+    svg
+      .transition()
+      .duration(750) // 750ms animation
+      .call(
+        zoom.transform,
+        d3.zoomIdentity.translate(translateX, translateY).scale(clampedScale),
+      );
+  });
 
   // Physics Dragging functionality
   function drag(simulation) {
@@ -622,7 +687,7 @@ class Boid {
     this.maxSpeed = 3;
     this.maxForce = 0.05;
     colorMode(HSB);
-    let myColors = ["#f1f1f1", "#109648", "#041B15"];
+    let myColors = ["#f1f1f1", "#39FF14", "#041B15"];
     this.color = color(random(myColors));
   }
 
